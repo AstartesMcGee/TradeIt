@@ -31,6 +31,8 @@
   async function showCircularInbox(selectedId) {
     const w = wins.get('trade-inbox');
     if (!w) return;
+    w.inboxMode = 'circular';
+    const request = w.inboxRequest = (w.inboxRequest || 0) + 1;
     const list = w.el.querySelector('.trade-list');
     const detail = w.el.querySelector('.trade-detail');
     list.innerHTML = '<p class="trade-muted">Loading circular trades...</p>';
@@ -43,14 +45,18 @@
       const listingIds = [...new Set(proposals.flatMap(t => [t.listing_a,t.listing_b,t.listing_c]))];
       const listings = listingIds.length ? await query('listings','id,title,user_id,status',q=>q.in('id',listingIds)) : [];
       const names = Object.fromEntries(listings.map(l=>[l.id,l.title]));
+      if(w.inboxRequest!==request || w.inboxMode!=='circular')return;
       list.innerHTML = proposals.length ? proposals.map(t=>`<button class="trade-entry" data-cycle="${esc(t.id)}"><strong>↻ ${esc(names[t.listing_a]||'Item')} → ${esc(names[t.listing_b]||'Item')} → ${esc(names[t.listing_c]||'Item')}</strong><span>3-person · ${esc(t.status)}</span><small>${esc(tradeDate(t.created_at))}</small></button>`).join('') : '<p class="trade-muted">No circular proposals yet. Use “Set trade preferences” to choose acceptable items.</p>';
       const show = async id => {
+        w.selectedCycle = id;
+        const detailRequest = w.detailRequest = (w.detailRequest || 0) + 1;
         list.querySelectorAll('[data-cycle]').forEach(b=>b.classList.toggle('selected',b.dataset.cycle===id));
         const t=proposals.find(x=>x.id===id);
         if (!t) return;
         detail.innerHTML='<p class="trade-muted">Loading participants...</p>';
         try {
           const people=await query('circular_trade_participants','*',q=>q.eq('trade_id',id));
+          if(w.inboxRequest!==request || w.detailRequest!==detailRequest || w.inboxMode!=='circular')return;
           const mine=people.find(p=>p.user_id===uid);
           detail.innerHTML=`<div class="trade-detail-header"><h2>↻ Circular trade</h2><p>Status: ${esc(t.status)}</p></div><p><strong>You give:</strong> ${esc(names[mine?.outgoing_listing]||'Item')}</p><p><strong>You receive:</strong> ${esc(names[mine?.incoming_listing]||'Item')}</p><h3>All participants</h3><div>${people.map(p=>`<p>${p.user_id===uid?'You':'Other participant'}: ${esc(names[p.outgoing_listing]||'Item')} → ${esc(names[p.incoming_listing]||'Item')} · ${p.approved_at?'Approved':'Awaiting approval'}${p.received_at?' · Received':''}</p>`).join('')}</div><div class="trade-actions">${t.status==='pending'?`<button class="xp-button blue" data-cycle-action="approve" ${mine?.approved_at?'disabled':''}>${mine?.approved_at?'Approved':'Approve trade'}</button><button class="xp-button" data-cycle-action="decline">Decline</button>`:''}${t.status==='accepted'&&!mine?.received_at?'<button class="xp-button blue" data-cycle-receive>Confirm item received</button>':''}</div><p class="trade-error" data-cycle-error role="status"></p>`;
           detail.querySelectorAll('[data-cycle-action]').forEach(b=>b.onclick=async()=>{
@@ -68,13 +74,15 @@
             if(error){detail.querySelector('[data-cycle-error]').textContent=tradeError(error);receipt.disabled=false;return;}
             await showCircularInbox(id);
           };
-        }catch(e){detail.innerHTML=`<p class="trade-error">${esc(tradeError(e))}</p>`;}
+        }catch(e){if(w.inboxRequest!==request || w.detailRequest!==detailRequest)return;detail.innerHTML=`<p class="trade-error">${esc(tradeError(e))}</p>`;}
       };
       list.querySelectorAll('[data-cycle]').forEach(b=>b.onclick=()=>show(b.dataset.cycle));
       if(proposals.length)await show(proposals.find(t=>t.id===selectedId)?.id||proposals[0].id);
       else detail.innerHTML='<p class="trade-muted">Circular matches appear here automatically when three users select compatible items.</p>';
-    }catch(e){list.innerHTML=`<p class="trade-error">${esc(tradeError(e))}</p>`;}
+    }catch(e){if(w.inboxRequest!==request)return;list.innerHTML=`<p class="trade-error">${esc(tradeError(e))}</p>`;}
   }
+
+  window.refreshCircularInbox = showCircularInbox;
 
   async function showCircularPreferences(){
     try{

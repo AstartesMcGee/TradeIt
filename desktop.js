@@ -16,7 +16,7 @@ async function loadSharedListings() {
   items = (data || []).map(dbListingToItem);
   refreshFolders();
 }
-async function initializeListings(){try{console.log('TradeIt: initializeListings called');const module=await import('./supabase-client.js');tradeitDb=module.supabase;tradeitDbUserId=await currentUserId();tradeitDb.auth.onAuthStateChange((_event,session)=>{tradeitDbUserId=session?.user?.id||null;loadSharedListings().catch(console.error);if(wins.has('trade-inbox'))setTimeout(()=>refreshTradeInbox(),0)});await loadSharedListings()}catch(error){console.error('Could not load shared listings:',error);toast('Online listings could not load. Showing sample items.')}}
+async function initializeListings(){try{console.log('TradeIt: initializeListings called');const module=await import('./supabase-client.js');tradeitDb=module.supabase;tradeitDbUserId=await currentUserId();tradeitDb.auth.onAuthStateChange((_event,session)=>{tradeitDbUserId=session?.user?.id||null;setTimeout(()=>{loadSharedListings().catch(console.error);if(wins.has('trade-inbox'))refreshLiveInbox().catch(console.error)},0)});await loadSharedListings();startTradeItRealtime()}catch(error){console.error('Could not load shared listings:',error);toast('Online listings could not load. Showing sample items.')}}
 
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let toastTimer;const toast=s=>{clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').classList.add('show');toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),4200)};
@@ -224,6 +224,14 @@ function openItem(id) {
 
   const w = createWindow('item-' + id, i.title + ' — Listing', 'item');
   if (w.ready) return;
+  renderItemWindow(w, i);
+}
+
+function renderItemWindow(w, i) {
+  const id = i.id;
+  w.title = i.title + ' — Listing';
+  w.el.setAttribute('aria-label', w.title);
+  w.el.querySelector('.caption-title > span:last-child').textContent = w.title;
 
   w.ready = true;
   w.el.classList.add('listing-window');

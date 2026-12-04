@@ -27,11 +27,13 @@ async function offer(item){
 }
 function openTradeInbox(){
   const w=createWindow('trade-inbox','Trade Inbox — tradeit','Trade Inbox');
-  if(!w.ready){w.ready=true;w.el.classList.add('trade-inbox-window');w.el.querySelector('.window-content').innerHTML=`<div class="trade-topbar"><strong>⇄ Trade Inbox</strong><button class="xp-button" data-trade-refresh>↻ Refresh</button></div><div class="trade-inbox-content"><div class="trade-list" aria-label="Your trade offers"></div><div class="trade-detail" aria-label="Trade details"><p>Select a trade to view its conversation.</p></div></div><div class="window-status"><span>Private offers and conversations</span><span>Refresh to check for new messages</span></div>`;w.el.querySelector('[data-trade-refresh]').onclick=()=>refreshTradeInbox()}
+  if(!w.ready){w.ready=true;w.el.classList.add('trade-inbox-window');w.el.querySelector('.window-content').innerHTML=`<div class="trade-topbar"><strong>⇄ Trade Inbox</strong><button class="xp-button" data-trade-refresh>↻ Refresh</button></div><div class="trade-inbox-content"><div class="trade-list" aria-label="Your trade offers"></div><div class="trade-detail" aria-label="Trade details"><p>Select a trade to view its conversation.</p></div></div><div class="window-status"><span>Private offers and conversations</span><span>Live updates enabled when connected</span></div>`;w.el.querySelector('[data-trade-refresh]').onclick=()=>refreshTradeInbox()}
   refreshTradeInbox();
 }
 async function refreshTradeInbox(selected){
   const w=wins.get('trade-inbox');if(!w)return;
+  w.inboxMode='direct';
+  const request = w.inboxRequest = (w.inboxRequest || 0) + 1;
   const list=w.el.querySelector('.trade-list'),detail=w.el.querySelector('.trade-detail');
   list.innerHTML='<p class="trade-muted">Loading offers...</p>';
   try{
@@ -42,13 +44,14 @@ async function refreshTradeInbox(selected){
     const ids=[...new Set(trades.flatMap(t=>[t.offered_listing_id,t.requested_listing_id]))];
     const lookup={};
     if(ids.length){const {data:rows,error:listingError}=await tradeitDb.from('listings').select('id,title').in('id',ids);if(listingError)throw listingError;(rows||[]).forEach(r=>lookup[r.id]=r.title)}
+    if(w.inboxRequest!==request || w.inboxMode!=='direct')return;
     w.trades=trades;w.tradeNames=lookup;w.tradeUid=uid;
     list.innerHTML=trades.length?trades.map(t=>`<button class="trade-entry ${t.id===(selected||w.selectedTrade)?'selected':''}" data-trade-id="${esc(t.id)}"><strong>${esc(lookup[t.offered_listing_id]||'Item')} ⇄ ${esc(lookup[t.requested_listing_id]||'Item')}</strong><span>${t.proposer_id===uid?'Sent':'Received'} · ${esc(t.status)}</span><small>${esc(tradeDate(t.created_at))}</small></button>`).join(''):'<p class="trade-muted">No offers yet. Open a real listing and choose “Propose a trade.”</p>';
     list.querySelectorAll('[data-trade-id]').forEach(b=>b.onclick=()=>showTradeDetail(b.dataset.tradeId));
     const id=selected||w.selectedTrade;
     if(id&&trades.some(t=>t.id===id))await showTradeDetail(id);
     else detail.innerHTML='<p class="trade-muted">Select an offer to see messages and actions.</p>';
-  }catch(err){list.innerHTML=`<p class="trade-error">${esc(tradeError(err))}</p>`;detail.innerHTML='<p class="trade-muted">Sign in to view your trade offers.</p>'}
+  }catch(err){if(w.inboxRequest!==request)return;list.innerHTML=`<p class="trade-error">${esc(tradeError(err))}</p>`;detail.innerHTML='<p class="trade-muted">Sign in to view your trade offers.</p>'}
 }
 async function showTradeDetail(id) {
   const w = wins.get('trade-inbox');
@@ -58,6 +61,7 @@ async function showTradeDetail(id) {
   if (!t) return;
 
   w.selectedTrade = id;
+  const request = w.detailRequest = (w.detailRequest || 0) + 1;
 
   w.el.querySelectorAll('.trade-entry').forEach(b =>
     b.classList.toggle('selected', b.dataset.tradeId === id)
@@ -79,6 +83,7 @@ async function showTradeDetail(id) {
 
     if (error) throw error;
 
+    if(w.detailRequest!==request || w.inboxMode!=='direct')return;
     const names = w.tradeNames;
     const mine = recipient
       ? t.recipient_confirmed_at
@@ -368,6 +373,7 @@ async function showTradeDetail(id) {
       detail.querySelector('.trade-messages').scrollHeight;
 
   } catch (err) {
+    if(w.detailRequest!==request || w.inboxMode!=='direct')return;
     detail.innerHTML = `
       <p class="trade-error">${esc(tradeError(err))}</p>
     `;
