@@ -325,3 +325,20 @@ dialog{padding:0;border:3px solid #0758c7;border-top:0;border-radius:7px 7px 3px
 .feedback-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 12px;background:#ece9d8;border-bottom:1px solid #b9b6a9;font:12px Tahoma,sans-serif}
 .feedback-toolbar a{color:#0758c7}
 .feedback-form-frame{display:block;flex:1;width:100%;min-height:0;border:0;background:#fff}
+
+/* Photo display and local editor */
+.item-gallery { min-width:0; }
+.item-photo { display:block; width:100%; height:clamp(220px,40vh,440px); object-fit:contain; background:#f1f0e9; cursor:zoom-in; }
+.photo-thumbs img { object-fit:contain; }
+.trade-photo-dialog { width:min(680px,94vw); max-height:92vh; padding:0; border:2px solid #245edb; border-radius:7px; background:#ece9d8; color:#243b60; }
+.trade-photo-dialog::backdrop { background:#0007; }
+.trade-photo-body { padding:14px; overflow:auto; }
+.trade-photo-body canvas { display:block; max-width:100%; max-height:43vh; width:auto; height:auto; margin:0 auto 12px; background:white; border:1px solid #8ba6c8; object-fit:contain; }
+.trade-photo-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px 14px; }
+.trade-photo-controls label { display:flex; flex-direction:column; font-size:12px; gap:4px; }
+.trade-photo-controls label[hidden] { display:none; }
+.trade-photo-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; margin-top:12px; }
+.trade-upload-gallery { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:8px; margin:8px 0; }
+.trade-upload-gallery > div { background:#eef5ff; padding:6px; border:1px solid #8ba6c8; text-align:center; }
+.trade-upload-gallery img { display:block; width:100%; height:100px; object-fit:contain; margin-bottom:5px; }
+.trade-upload-gallery button { margin:2px; }
